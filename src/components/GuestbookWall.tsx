@@ -3,6 +3,15 @@ import Icon from "./Icon";
 import { IconEntry } from "../types";
 import iconComponents from "../icons";
 
+type SortOption = "newest" | "oldest" | "az" | "za";
+
+const SORT_OPTIONS: { value: SortOption; label: string }[] = [
+  { value: "newest", label: "Newest First" },
+  { value: "oldest", label: "Oldest First" },
+  { value: "az", label: "A-Z by Contributor" },
+  { value: "za", label: "Z-A by Contributor" },
+];
+
 const GuestbookWall: React.FC = () => {
   const [entries, setEntries] = useState<IconEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
@@ -10,6 +19,9 @@ const GuestbookWall: React.FC = () => {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [isFocused, setIsFocused] = useState<boolean>(false);
   const inputRef = useRef<HTMLInputElement>(null);
+  const [sortBy, setSortBy] = useState<SortOption>("newest");
+  const [dropdownOpen, setDropdownOpen] = useState(false);
+  const dropdownRef = useRef<HTMLDivElement>(null);
 
   const filteredEntries = useMemo(() => {
     if (!searchQuery.trim()) return entries;
@@ -21,6 +33,35 @@ const GuestbookWall: React.FC = () => {
         entry.componentName.toLowerCase().includes(query)
     );
   }, [entries, searchQuery]);
+
+  const sortedEntries = useMemo(() => {
+    const sorted = [...filteredEntries];
+    switch (sortBy) {
+      case "newest":
+        sorted.sort(
+          (a, b) =>
+            new Date(b.date ?? "").getTime() - new Date(a.date ?? "").getTime()
+        );
+        break;
+      case "oldest":
+        sorted.sort(
+          (a, b) =>
+            new Date(a.date ?? "").getTime() - new Date(b.date ?? "").getTime()
+        );
+        break;
+      case "az":
+        sorted.sort((a, b) =>
+          a.contributor.localeCompare(b.contributor)
+        );
+        break;
+      case "za":
+        sorted.sort((a, b) =>
+          b.contributor.localeCompare(a.contributor)
+        );
+        break;
+    }
+    return sorted;
+  }, [filteredEntries, sortBy]);
 
   useEffect(() => {
     const fetchEntries = async () => {
@@ -41,6 +82,22 @@ const GuestbookWall: React.FC = () => {
 
     fetchEntries();
   }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (
+        dropdownRef.current &&
+        !dropdownRef.current.contains(event.target as Node)
+      ) {
+        setDropdownOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const selectedLabel =
+    SORT_OPTIONS.find((o) => o.value === sortBy)?.label ?? "";
 
   if (loading) {
     return (
@@ -70,7 +127,7 @@ const GuestbookWall: React.FC = () => {
   return (
     <div className="py-5 bg-background min-h-screen">
       {/* Search & Filter Bar */}
-      <div className="mb-8">
+      <div className="mb-4">
         <div
           className={`relative rounded-xl transition-all duration-300 ${
             isFocused
@@ -138,15 +195,110 @@ const GuestbookWall: React.FC = () => {
             </button>
           </div>
         </div>
-        {searchQuery.trim() && (
-          <p className="text-sm text-muted-foreground mt-2 ml-1 transition-opacity duration-200">
+      </div>
+
+      {/* Sort Dropdown & Result Count Row */}
+      <div className="flex items-center justify-between mb-6">
+        {searchQuery.trim() ? (
+          <p className="text-sm text-muted-foreground">
             {filteredEntries.length}{" "}
             {filteredEntries.length === 1 ? "entry" : "entries"} found
           </p>
+        ) : (
+          <div />
         )}
+        <div className="flex items-center">
+          <label className="text-sm text-muted-foreground mr-2 select-none">
+            Sort by
+          </label>
+          <div className="relative" ref={dropdownRef}>
+            <button
+              type="button"
+              onClick={() => setDropdownOpen((prev) => !prev)}
+              className="inline-flex items-center gap-2 rounded-md border border-border bg-card text-foreground pl-3 pr-2.5 py-2 text-sm font-medium shadow-sm transition-all duration-200 hover:shadow-md hover:border-ring focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 focus:ring-offset-background"
+              aria-haspopup="listbox"
+              aria-expanded={dropdownOpen}
+            >
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className="h-4 w-4 text-muted-foreground"
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M3 4h13M3 8h9m-9 4h6m4 0l4-4m0 0l4 4m-4-4v12"
+                />
+              </svg>
+              <span>{selectedLabel}</span>
+              <svg
+                xmlns="http://www.w3.org/2000/svg"
+                className={`h-4 w-4 text-muted-foreground transition-transform duration-200 ${dropdownOpen ? "rotate-180" : ""}`}
+                fill="none"
+                viewBox="0 0 24 24"
+                stroke="currentColor"
+                strokeWidth={2}
+              >
+                <path
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  d="M19 9l-7 7-7-7"
+                />
+              </svg>
+            </button>
+
+            {dropdownOpen && (
+              <ul
+                role="listbox"
+                className="absolute right-0 z-50 mt-1.5 w-56 origin-top-right rounded-md border border-border bg-card py-1 shadow-lg animate-dropdown-in focus:outline-none"
+              >
+                {SORT_OPTIONS.map((option) => {
+                  const isSelected = sortBy === option.value;
+                  return (
+                    <li
+                      key={option.value}
+                      role="option"
+                      aria-selected={isSelected}
+                      onClick={() => {
+                        setSortBy(option.value);
+                        setDropdownOpen(false);
+                      }}
+                      className={`flex items-center justify-between cursor-pointer select-none px-3 py-2 text-sm transition-colors duration-150 ${
+                        isSelected
+                          ? "bg-accent text-foreground font-medium"
+                          : "text-foreground hover:bg-accent/60"
+                      }`}
+                    >
+                      <span>{option.label}</span>
+                      {isSelected && (
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="h-4 w-4 text-primary"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={2.5}
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M5 13l4 4L19 7"
+                          />
+                        </svg>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        </div>
       </div>
 
-      {filteredEntries.length === 0 && searchQuery.trim() !== "" ? (
+      {sortedEntries.length === 0 && searchQuery.trim() !== "" ? (
         <div className="text-center py-16 text-muted-foreground">
           <svg
             className="mx-auto mb-4 text-muted-foreground/50"
@@ -181,7 +333,7 @@ const GuestbookWall: React.FC = () => {
         </div>
       ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 auto-rows-fr">
-        {filteredEntries.map((entry) => {
+        {sortedEntries.map((entry) => {
           const IconComponent = iconComponents[entry.componentName];
 
           if (!IconComponent) {
