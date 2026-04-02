@@ -1,5 +1,6 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useMemo } from "react";
 import Icon from "./Icon";
+import SearchBar from "./SearchBar";
 import { IconEntry } from "../types";
 import iconComponents from "../icons";
 
@@ -7,6 +8,18 @@ const GuestbookWall: React.FC = () => {
   const [entries, setEntries] = useState<IconEntry[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [searchQuery, setSearchQuery] = useState<string>("");
+
+  const filteredEntries = useMemo(() => {
+    if (!searchQuery.trim()) return entries;
+    const query = searchQuery.toLowerCase();
+    return entries.filter(
+      (entry) =>
+        entry.contributor.toLowerCase().includes(query) ||
+        entry.message.toLowerCase().includes(query) ||
+        entry.componentName.toLowerCase().includes(query)
+    );
+  }, [entries, searchQuery]);
 
   useEffect(() => {
     const fetchEntries = async () => {
@@ -55,8 +68,24 @@ const GuestbookWall: React.FC = () => {
 
   return (
     <div className="py-5 bg-background min-h-screen">
+      <SearchBar
+        query={searchQuery}
+        onQueryChange={setSearchQuery}
+        resultCount={filteredEntries.length}
+        totalCount={entries.length}
+      />
+      {filteredEntries.length === 0 && searchQuery.trim() !== "" ? (
+        <div className="text-center py-16">
+          <h2 className="text-2xl font-bold text-foreground mb-2">
+            No matching entries
+          </h2>
+          <p className="text-muted-foreground">
+            Try a different search term.
+          </p>
+        </div>
+      ) : (
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 md:gap-8 auto-rows-fr">
-        {entries.map((entry) => {
+        {filteredEntries.map((entry) => {
           const IconComponent = iconComponents[entry.componentName];
 
           if (!IconComponent) {
@@ -161,6 +190,7 @@ const GuestbookWall: React.FC = () => {
           );
         })}
       </div>
+      )}
     </div>
   );
 };
