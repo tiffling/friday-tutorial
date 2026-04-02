@@ -48,10 +48,15 @@ module.exports = {
       keyframes: {
         blink: {
           '50%': { opacity: '0' }
+        },
+        'dropdown-in': {
+          '0%': { opacity: '0', transform: 'scale(0.95) translateY(-4px)' },
+          '100%': { opacity: '1', transform: 'scale(1) translateY(0)' }
         }
       },
       animation: {
-        'blink': 'blink 1s step-start infinite'
+        'blink': 'blink 1s step-start infinite',
+        'dropdown-in': 'dropdown-in 0.15s ease-out'
       },
       borderRadius: {
         lg: 'var(--radius)',
